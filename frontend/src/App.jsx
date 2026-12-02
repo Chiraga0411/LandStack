@@ -19,6 +19,7 @@ function readHash(){const h=window.location.hash.slice(1);return h||''}
 function writeHash(v){if(readHash()!==v)window.location.hash=v}
 
 export default function App(){
+  const [navOpen,setNavOpen]=useState(false);
   const [S,set]=useState(()=>{
     const saved=loadSession();
     const base={...init(),lang:readLang()};
@@ -42,6 +43,16 @@ export default function App(){
     return()=>{live=false};
   },[]);
   useEffect(()=>{const h=()=>u({role:null,name:null});window.addEventListener('ls-unauthorized',h);return()=>window.removeEventListener('ls-unauthorized',h)},[]);
+  useEffect(()=>{
+    const root=document.documentElement;
+    root.classList.toggle('nav-lock',navOpen);
+    if(!navOpen)return;
+    const k=e=>{if(e.key==='Escape')setNavOpen(false)};
+    const r=()=>{if(window.innerWidth>1024)setNavOpen(false)};
+    document.addEventListener('keydown',k);window.addEventListener('resize',r);
+    return()=>{document.removeEventListener('keydown',k);window.removeEventListener('resize',r);root.classList.remove('nav-lock')};
+  },[navOpen]);
+  useEffect(()=>{setNavOpen(false)},[S.view]);
   useEffect(()=>{initTranslator()},[]);
   useEffect(()=>{applyLang(S.lang);saveLang(S.lang)},[S.lang]);
   useEffect(()=>{
@@ -81,8 +92,12 @@ export default function App(){
 
   return <div className="app">
     {(isDemoMode()||S.sandbox)&&<div className="demo-banner" aria-label="Demo mode">{isDemoMode()?'Demo mode · data is simulated':'Sandbox mode · changes are discarded on exit'}</div>}
-    <nav aria-label="Main">
-      <div className="logo"><span className="logo-globe"><img src={appLogo} alt="" /></span>Land<i>Stack</i></div>
+    <div className={'nav-backdrop'+(navOpen?' show':'')} onClick={()=>setNavOpen(false)} aria-hidden="true"/>
+    <nav id="main-nav" aria-label="Main" className={navOpen?'open':''}>
+      <div className="nav-head">
+        <div className="logo"><span className="logo-globe"><img src={appLogo} alt="" /></span>Land<i>Stack</i></div>
+        <button type="button" className="nav-close" aria-label="Close menu" onClick={()=>setNavOpen(false)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
       {NAV[S.role].map(([k,l])=>{
         const isActive=activeSection===k||(k===S.view);
         const subTabs=SECTIONS[S.role]&&SECTIONS[S.role][k];
@@ -98,6 +113,7 @@ export default function App(){
       {S.liveLoading&&<div className="note" role="status">Loading live records…</div>}{loadError&&<div className="note r" role="alert">{loadError} <button className="chip" onClick={()=>window.location.reload()}>Try again</button></div>}
       <div className="topbar">
         <div className="topbar-left">
+          <button type="button" className={'hamburger'+(navOpen?' is-open':'')} aria-label={navOpen?'Close menu':'Open menu'} aria-expanded={navOpen} aria-controls="main-nav" onClick={()=>setNavOpen(v=>!v)}><span/><span/><span/></button>
           <GlobalSearch parcels={S.parcels} onSelect={x=>{const nst=stOf(x);if(nst!==S.st){u({st:nst,sel:x.id})}else u({sel:x.id});toast(`Selected ${x.u}`)}} toast={toast}/>
         </div>
         <AvatarMenu S={S} u={u} toast={toast}/>
